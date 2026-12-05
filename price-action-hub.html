@@ -34,7 +34,8 @@
   header{position:sticky;top:0;z-index:20;background:var(--header-bg);
          backdrop-filter:blur(var(--glass-blur));-webkit-backdrop-filter:blur(var(--glass-blur));
          border-bottom:1px solid var(--line);padding:14px 20px}
-  .htop{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .htop{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-left:80px}
+  main>#filterbox{margin-top:0}
   h1{font-size:20px;margin:0;font-weight:700;text-shadow:0 0 22px rgba(244,179,80,.28)}
   .meta{color:var(--muted);font-size:13px}
   .spacer{flex:1}
@@ -161,10 +162,11 @@
 
   /* Kopfbereich eingeklappt (2026-10-29, auf Handy und Desktop): standardmäßig
      bleibt nur eine schmale Zeile mit Titel, Markt-Chip und ☰. ☰ klappt Meta,
-     Aktionen, Hell/Dunkel und Filter manuell auf. Aufgeklappt scrollt der Kopf
+     Aktionen, Hell/Dunkel, Legende und Trefferquoten manuell auf. Filter &
+     Sortierung steht seit 2026-12-05 dauerhaft (zugeklappt) oben in <main>. Aufgeklappt scrollt der Kopf
      mit weg; zugeklappt bleibt die schmale Zeile am Desktop oben haften. */
   #kopffab{display:none}
-  header{padding-top:8px;padding-bottom:8px;padding-left:calc(env(safe-area-inset-left,0px) + 100px)}
+  header{padding-top:8px;padding-bottom:8px;padding-left:calc(env(safe-area-inset-left,0px) + 20px)}
   header.kopf-zu > :not(.htop){display:none}
   header.kopf-zu .htop > :not(h1):not(#marktchip):not(#kopftoggle){display:none !important}
   header.kopf-zu h1{font-size:16px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -192,9 +194,42 @@
     <a class="btn ghost" href="https://claude.ai/code/artifact/c77fbbf6-7d1e-4c99-87e5-1714328279e3" target="_blank" title="Betriebsanleitung: Symbol-Legende, Filter-Referenz, Datenherkunft" style="text-decoration:none;display:inline-flex;align-items:center">📖 Anleitung</a>
     <button class="btn ghost" id="cloudbtn" onclick="triggerCloudWorkflow('Miksch52','signal-hub','pipeline.yml',this,'Signal-Hub + Price-Action-Hub-Update')">☁️ Cloud-Scan starten</button>
     <button class="btn ghost" id="watchlistBtn" onclick="erstelleWatchlist()" title="Aktuell gefilterte Titel (Markt/Muster/Qualität/Suche) als TradingView-importierbare .txt in Watchlisten/Price-Action-Hub/ im MTS-Hauptordner speichern — nur mit lokalem Server (Mac mini)">🗒️ Watchlist erstellen</button>
-    <button class="icon-btn" id="kopftoggle" type="button" aria-expanded="false" aria-label="Kopfbereich auf-/zuklappen" title="Meta, Aktionen und Filter ein-/ausblenden">☰</button>
+    <button class="icon-btn" id="kopftoggle" type="button" aria-expanded="false" aria-label="Kopfbereich auf-/zuklappen" title="Meta, Aktionen, Legende und Trefferquoten ein-/ausblenden">☰</button>
     <button class="icon-btn" id="theme-toggle" title="Hell/Dunkel umschalten" aria-label="Hell/Dunkel umschalten" type="button">🌙</button>
   </div>
+  <details id="legendbox" class="filterbox">
+   <summary class="filtersum">ⓘ Legende</summary>
+   <div class="legend" style="padding:12px">
+    <span><span class="badge badge-bull badge-strong">stark</span> Trendbar-Stärke: Close nahe Extrem + großer Body</span>
+    <span><span class="badge">📥 Inside</span> Inside Bar (Konsolidierung)</span>
+    <span><span class="badge">High1/Low1</span> Bar-Counting (zuverlässige Korrekturbar)</span>
+    <span><span class="badge badge-bull">🚀 Breakout</span> frisches Hoch/Tief vs. 20-Tage-Referenz</span>
+    <span><span class="badge badge-failed">⛔ Failed</span> Ausbruch binnen 5 Bars gescheitert</span>
+    <span><span class="badge">↕️ Gap</span> Kurslücke zum Vortag</span>
+    <span><span class="stadium st-Advancing">Advancing</span> Aufwärtstrend (Preis &gt; MA200, steigend)</span>
+    <span>🔗 Konfluenz: wie viele der 5 richtungsgebenden Signale (Trendbar, Bar-Counting, Breakout, Gap, Marktstadium) gleichzeitig in dieselbe Richtung zeigen (0–5)</span>
+    <span>Qualitäts-Chips (Klick zyklt): <span class="chip state-plus" style="pointer-events:none">aktiv</span> muss zutreffen · <span class="chip state-minus" style="pointer-events:none">negativ</span> darf nicht zutreffen — Volumen-bestätigter Breakout (Vol-Ratio ≥1.5x), Failed Breakout, Trendkonform (alle aktiven Muster passen zum Marktstadium)</span>
+    <span>Zahl hinter Muster-/Qualitäts-Chips und im Marktstadium-Dropdown: Vorausschau — wie viele Ticker im <em>gesamten</em> Datensatz dieses eine Kriterium erfüllen, unabhängig von sonst aktiven Filtern</span>
+    <span>Ø Volumen: durchschnittliches Handelsvolumen (Kurs × Stück) der letzten 20 Tage — filtert marktenge Titel</span>
+    <span>Abstand 6M-Hoch: % Abstand des aktuellen Kurses vom höchsten Hoch der letzten ~6 Monate</span>
+    <span>Kerzen: <i style="background:var(--ok)"></i>bullisch <i style="background:var(--bad)"></i>bärisch</span>
+    <span>Standardansicht: 📈 bullisch, Min. |Score| 2 (stärkste Werte) — ↺ Zurücksetzen stellt das wieder her</span>
+    <span><span class="hebelb hebelb-gruen">🟢 Hebel bereit</span> alle Hebel-Kriterien erfüllt (Markt-Ampel, Trend-Template, Basis/VCP, Pivot-Trigger, kein Extended/Earnings/50-80/Klimax-Risiko — aus dem Signal-Hub übernommen)</span>
+    <span><span class="hebelb hebelb-gelb">🟡 Hebel im Fokus</span> Markt/Trend intakt, aber noch nicht alle Kriterien erfüllt (Details im Badge-Tooltip) · kein Badge = für Hebel ungeeignet</span>
+   </div>
+  </details>
+  <details id="hebelbtbox" class="filterbox" style="display:none">
+   <summary class="filtersum">⚡ Trefferquoten Hebel-Ampel (Forward-Test) <span id="hebelbtstand" class="filtercount"></span></summary>
+   <div id="hebelbtlist" style="padding:12px;font-size:13px;color:var(--muted);overflow-x:auto"></div>
+  </details>
+  <details id="musterbtbox" class="filterbox" style="display:none">
+   <summary class="filtersum">📐 Trefferquoten Price-Action-Muster (Forward-Test) <span id="musterbtstand" class="filtercount"></span></summary>
+   <div id="musterbtlist" style="padding:12px;font-size:13px;color:var(--muted);overflow-x:auto"></div>
+  </details>
+</header>
+<button id="kopffab" type="button" aria-label="Nach oben zu den Filtern" title="Nach oben: Filter &amp; Sortierung">↑</button>
+
+<main>
   <details id="filterbox" class="filterbox">
    <summary class="filtersum">🔧 Filter &amp; Sortierung <span id="filtercount" class="filtercount"></span></summary>
    <div class="controls">
@@ -267,40 +302,7 @@
     </div>
    </div>
   </details>
-</header>
-<button id="kopffab" type="button" aria-label="Nach oben zu Filtern und Aktionen" title="Nach oben: Filter &amp; Aktionen">☰</button>
-
-<main>
-  <details id="legendbox" class="filterbox">
-   <summary class="filtersum">ⓘ Legende</summary>
-   <div class="legend" style="padding:12px">
-    <span><span class="badge badge-bull badge-strong">stark</span> Trendbar-Stärke: Close nahe Extrem + großer Body</span>
-    <span><span class="badge">📥 Inside</span> Inside Bar (Konsolidierung)</span>
-    <span><span class="badge">High1/Low1</span> Bar-Counting (zuverlässige Korrekturbar)</span>
-    <span><span class="badge badge-bull">🚀 Breakout</span> frisches Hoch/Tief vs. 20-Tage-Referenz</span>
-    <span><span class="badge badge-failed">⛔ Failed</span> Ausbruch binnen 5 Bars gescheitert</span>
-    <span><span class="badge">↕️ Gap</span> Kurslücke zum Vortag</span>
-    <span><span class="stadium st-Advancing">Advancing</span> Aufwärtstrend (Preis &gt; MA200, steigend)</span>
-    <span>🔗 Konfluenz: wie viele der 5 richtungsgebenden Signale (Trendbar, Bar-Counting, Breakout, Gap, Marktstadium) gleichzeitig in dieselbe Richtung zeigen (0–5)</span>
-    <span>Qualitäts-Chips (Klick zyklt): <span class="chip state-plus" style="pointer-events:none">aktiv</span> muss zutreffen · <span class="chip state-minus" style="pointer-events:none">negativ</span> darf nicht zutreffen — Volumen-bestätigter Breakout (Vol-Ratio ≥1.5x), Failed Breakout, Trendkonform (alle aktiven Muster passen zum Marktstadium)</span>
-    <span>Zahl hinter Muster-/Qualitäts-Chips und im Marktstadium-Dropdown: Vorausschau — wie viele Ticker im <em>gesamten</em> Datensatz dieses eine Kriterium erfüllen, unabhängig von sonst aktiven Filtern</span>
-    <span>Ø Volumen: durchschnittliches Handelsvolumen (Kurs × Stück) der letzten 20 Tage — filtert marktenge Titel</span>
-    <span>Abstand 6M-Hoch: % Abstand des aktuellen Kurses vom höchsten Hoch der letzten ~6 Monate</span>
-    <span>Kerzen: <i style="background:var(--ok)"></i>bullisch <i style="background:var(--bad)"></i>bärisch</span>
-    <span>Standardansicht: 📈 bullisch, Min. |Score| 2 (stärkste Werte) — ↺ Zurücksetzen stellt das wieder her</span>
-    <span><span class="hebelb hebelb-gruen">🟢 Hebel bereit</span> alle Hebel-Kriterien erfüllt (Markt-Ampel, Trend-Template, Basis/VCP, Pivot-Trigger, kein Extended/Earnings/50-80/Klimax-Risiko — aus dem Signal-Hub übernommen)</span>
-    <span><span class="hebelb hebelb-gelb">🟡 Hebel im Fokus</span> Markt/Trend intakt, aber noch nicht alle Kriterien erfüllt (Details im Badge-Tooltip) · kein Badge = für Hebel ungeeignet</span>
-   </div>
-  </details>
-  <details id="hebelbtbox" class="filterbox" style="display:none">
-   <summary class="filtersum">⚡ Trefferquoten Hebel-Ampel (Forward-Test) <span id="hebelbtstand" class="filtercount"></span></summary>
-   <div id="hebelbtlist" style="padding:12px;font-size:13px;color:var(--muted)"></div>
-  </details>
-  <details id="musterbtbox" class="filterbox" style="display:none">
-   <summary class="filtersum">📐 Trefferquoten Price-Action-Muster (Forward-Test) <span id="musterbtstand" class="filtercount"></span></summary>
-   <div id="musterbtlist" style="padding:12px;font-size:13px;color:var(--muted)"></div>
-  </details>
-  <div class="grid" id="grid"></div>
+  <div class="grid" id="grid" style="margin-top:12px"></div>
   <div class="empty" id="empty" style="display:none">Keine Treffer für die aktuellen Filter.</div>
   <button class="btn" id="mehrladen" style="display:none;margin:14px auto" onclick="mehrLaden()">Mehr laden</button>
 </main>
@@ -1052,15 +1054,15 @@ document.getElementById('resetbtn').addEventListener('click',()=>{
   });
 })();
 
-// Handy-Kopf: standardmäßig eingeklappt (CSS .kopf-zu greift nur ≤700px),
-// ☰ klappt auf, der schwebende Knopf springt hoch und klappt auf.
+// Kopf: standardmäßig eingeklappt (CSS .kopf-zu), ☰ klappt auf. Der
+// schwebende Knopf am Handy springt hoch zu Filter & Sortierung.
 (function(){
   const kopf=document.querySelector('header'), tg=document.getElementById('kopftoggle'), fab=document.getElementById('kopffab');
   if(!kopf||!tg||!fab) return;
   kopf.classList.add('kopf-zu');
   const setze=(offen)=>{ kopf.classList.toggle('kopf-zu',!offen); tg.setAttribute('aria-expanded',offen); };
   tg.addEventListener('click',()=>setze(kopf.classList.contains('kopf-zu')));
-  fab.addEventListener('click',()=>{ setze(true); window.scrollTo({top:0,behavior:'smooth'}); });
+  fab.addEventListener('click',()=>{ window.scrollTo({top:0,behavior:'smooth'}); });
   window.addEventListener('scroll',()=>fab.classList.toggle('sichtbar',window.scrollY>400),{passive:true});
 })();
 </script>
