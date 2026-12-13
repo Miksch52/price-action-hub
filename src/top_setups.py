@@ -345,6 +345,9 @@ def schreibe():
             "ticker": e.get("ticker"),
             "name": e.get("name"),
             "markt": e.get("markt"),
+            # Deutsche Bezeichnungen aus pivot.json (seit 2026-12-13), Original als Ersatz
+            "sektor": p.get("sektor_de") or e.get("sektor"),
+            "branche": p.get("branche_de") or e.get("branche"),
             "preis": e.get("preis"),
             "score": e.get("score"),
             # Trend-Template-Ampeln fuer die Kauf-Review-Queue (Punkt 7):
