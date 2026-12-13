@@ -349,6 +349,9 @@ def schreibe():
             "sektor": p.get("sektor_de") or e.get("sektor"),
             "branche": p.get("branche_de") or e.get("branche"),
             "preis": e.get("preis"),
+            # Währung von preis/pivot/stop (seit 2026-12-13): der Kauf-Review rechnet
+            # die Stückzahl in Euro; aus „.L“ lässt sie sich nicht ableiten.
+            "waehrung": e.get("currency") or p.get("currency"),
             "score": e.get("score"),
             # Trend-Template-Ampeln fuer die Kauf-Review-Queue (Punkt 7):
             # nur die Ampel je Kernfaktor, siehe TREND_TEMPLATE_FAKTOREN oben.
