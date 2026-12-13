@@ -190,6 +190,26 @@ def _schreibe(ergebnis, stand):
         f.write(";")
 
 
+def _abfrage_liste():
+    """Top-Setups zuerst, freie Plaetze bis MAX_TICKER mit der Top 10 nach
+    Minervini (Signal-Hub/src/top10.py, seit 2026-12-13). Der Kostendeckel bleibt
+    gleich. Der Forward-Test (katalysator_backtest.log_heute) zaehlt weiterhin nur
+    Top-Setups - Top-10-Werte ausserhalb der Schnittmenge sind reine Anzeige."""
+    with open(pfade.SIGNAL_HUB_TOP_SETUPS_JSON, encoding="utf-8") as f:
+        werte = list(json.load(f).get("setups") or [])
+    try:
+        with open(os.path.join(os.path.dirname(pfade.SIGNAL_HUB_TOP_SETUPS_JSON), "top10.json"),
+                  encoding="utf-8") as f:
+            werte += json.load(f).get("liste") or []
+    except (OSError, ValueError):
+        pass          # ohne Top 10 wie bisher nur die Top-Setups
+    je_ticker = {}
+    for w in werte:
+        if w.get("ticker"):
+            je_ticker.setdefault(w["ticker"], w)
+    return list(je_ticker.values())[:MAX_TICKER]
+
+
 def lauf():
     """Fuehrt den API-Lauf JETZT aus, unabhaengig vom Tages-Gate. Gibt das
     Ergebnis-Dict (ticker -> {klasse,text,quellen}) zurueck, {} bei Abbruch."""
@@ -199,10 +219,9 @@ def lauf():
     if not os.path.exists(pfade.SIGNAL_HUB_TOP_SETUPS_JSON):
         print("Katalysator-Layer: keine top_setups.json - uebersprungen.")
         return {}
-    daten = json.load(open(pfade.SIGNAL_HUB_TOP_SETUPS_JSON, encoding="utf-8"))
-    setups = (daten.get("setups") or [])[:MAX_TICKER]
+    setups = _abfrage_liste()
     if not setups:
-        print("Katalysator-Layer: keine Top-Setups heute - nichts abzufragen.")
+        print("Katalysator-Layer: weder Top-Setups noch Top 10 heute - nichts abzufragen.")
         return {}
 
     stand = datetime.now(timezone.utc).isoformat(timespec="seconds")
