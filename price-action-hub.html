@@ -159,6 +159,11 @@
     background-image:radial-gradient(rgba(255,255,255,.6) .5px,transparent .5px);background-size:3px 3px}
   @media(prefers-reduced-motion:reduce){.aurora::before,.aurora::after{animation:none}}
   @media(max-width:600px){.grid{grid-template-columns:1fr}}
+  #toastPAH{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);
+    background:rgba(18,26,38,.92);border:1px solid rgba(255,255,255,.16);border-radius:8px;
+    padding:9px 18px;font-size:13px;color:#e2e8f0;opacity:0;transition:.25s;
+    pointer-events:none;z-index:200;white-space:nowrap}
+  #toastPAH.on{opacity:1;transform:translateX(-50%) translateY(0)}
 
   /* Kopfbereich eingeklappt (2026-10-29, auf Handy und Desktop): standardmäßig
      bleibt nur eine schmale Zeile mit Titel, Markt-Chip und ☰. ☰ klappt Meta,
@@ -306,8 +311,53 @@
   <div class="empty" id="empty" style="display:none">Keine Treffer für die aktuellen Filter.</div>
   <button class="btn" id="mehrladen" style="display:none;margin:14px auto" onclick="mehrLaden()">Mehr laden</button>
 </main>
+<div id="toastPAH" role="status"></div>
 
 <script>
+/* ---------- Fokusliste-Sync (wie Signal-Hub / 13F-Radar) ---------- */
+const _PAH_MTS_KEY='mts_v2';
+function _pahLadeLokal(){try{return JSON.parse(localStorage.getItem(_PAH_MTS_KEY)||'{}');}catch(e){return {};}}
+function _pahGistToken(){try{const d=_pahLadeLokal();return(d.settings&&d.settings.gistToken)||'';}catch(e){return '';}}
+function aufPAHFokusliste(t){try{return!!(_pahLadeLokal().watchlist||[]).find(w=>w.ticker===t);}catch(e){return false;}}
+function _pahMergeWatchlist(basis,andere){
+  const map=new Map((basis||[]).map(w=>[w.ticker,w]));
+  (andere||[]).forEach(w=>{const e=map.get(w.ticker);if(!e||w.ts>e.ts)map.set(w.ticker,w);});
+  return [...map.values()].sort((a,b)=>(b.ts||0)-(a.ts||0));}
+async function _pahGistHolen(token){
+  const d=_pahLadeLokal(),id=(d.gistId||'');if(!id||!token)return null;
+  try{const r=await fetch('https://api.github.com/gists/'+id,
+    {headers:{Authorization:'token '+token,Accept:'application/vnd.github+json'}});
+    if(!r.ok)return null;
+    const g=await r.json();
+    const raw=(g.files&&g.files['maick-trading-system.json']&&g.files['maick-trading-system.json'].content)||'{}';
+    return JSON.parse(raw);}catch(e){return null;}}
+async function _pahGistSchreiben(token,g){
+  const d=_pahLadeLokal(),id=(d.gistId||'');if(!id||!token)return false;
+  try{const r=await fetch('https://api.github.com/gists/'+id,
+    {method:'PATCH',headers:{Authorization:'token '+token,Accept:'application/vnd.github+json',
+      'Content-Type':'application/json'},
+     body:JSON.stringify({files:{'maick-trading-system.json':{content:JSON.stringify(g,null,2)}}})});
+    return r.ok;}catch(e){return false;}}
+async function fokuslistePAHHinzufuegen(ticker,name){
+  const token=_pahGistToken();
+  const lokal=_pahLadeLokal();
+  const wl=lokal.watchlist||[];
+  const jetzt=Date.now();
+  const alt=wl.find(w=>w.ticker===ticker)||{};
+  const neu=[{...alt,ticker,name:name||'',quelle:'Price-Action-Hub',
+    date:new Date().toLocaleDateString('de-DE'),ts:jetzt},...wl.filter(w=>w.ticker!==ticker)];
+  lokal.watchlist=neu;
+  localStorage.setItem(_PAH_MTS_KEY,JSON.stringify(lokal));
+  let cloud=false;
+  if(token){const g=await _pahGistHolen(token);
+    if(g){g.watchlist=_pahMergeWatchlist(neu,g.watchlist||[]);cloud=await _pahGistSchreiben(token,g);}}
+  render();
+  zeigePAHToast('👀 '+ticker+' auf der Fokusliste'+(cloud?' ✓ alle Geräte':' (nur dieses Gerät)'));}
+function zeigePAHToast(text){
+  const el=document.getElementById('toastPAH');if(!el)return;
+  el.textContent=text;el.classList.add('on');
+  clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on'),2600);}
+
 // Performance-Review 2026-08-02: priceaction.js (5,4 MB) wurde bisher IMMER
 // blockierend geladen UND zusaetzlich per fetch() als .json nachgeladen, sobald
 // ein Server antwortet - doppelter Download bei jedem Seitenaufruf. Jetzt nur
@@ -892,6 +942,9 @@ function karte(t,rang){
       <a href="https://finviz.com/quote.ashx?t=${encodeURIComponent((t.ticker||'').split('.')[0])}" target="_blank">Finviz</a>
       <a href="https://finance.yahoo.com/quote/${encodeURIComponent(t.yahoo_symbol||t.ticker)}" target="_blank">Yahoo</a>
       ${location.protocol.startsWith('http')?`<a href="${mtsHauptappBasis()}/${encodeURI("Maick's Trading System.html")}?neuerTrade=${encodeURIComponent(t.ticker)}&quelle=Price-Action-Hub" target="_blank" title="Trade-Planner in der Hauptapp öffnen, Ticker vorbefüllt (Quelle = Price-Action-Hub)">📈 Trade-Planner</a>`:''}
+      ${location.protocol.startsWith('http')?(aufPAHFokusliste(t.ticker)?
+        `<span style="font-size:12px;color:var(--ok,#4ade80);cursor:default" title="Bereits auf der Fokusliste">⭐ Fokusliste</span>`:
+        `<a href="#" onclick="event.preventDefault();fokuslistePAHHinzufuegen('${t.ticker.replace(/'/g,"\\'")}','${(t.name||'').replace(/['"]/g,' ')}')" title="Auf SEPA-Fokusliste setzen">👀 Fokusliste</a>`):''}
     </div>
   </div>`;
 }
