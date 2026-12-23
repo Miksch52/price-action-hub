@@ -191,6 +191,16 @@ def _ntfy_settings():
     return None, None
 
 
+def _markt_pushes():
+    """Seit 2026-12-23 aus: Pushes nur noch bei Ausloeser, Stop und Rueckblick.
+    Gleiche Regel wie Signal-Hub/src/notify.py::markt_pushes."""
+    try:
+        with open(pfade.SIGNAL_HUB_CONFIG, encoding="utf-8") as f:
+            return json.load(f).get("benachrichtigung", {}).get("markt_pushes") is True
+    except Exception:
+        return False
+
+
 def _sende_ntfy(titel, text, tags="trophy", prio="default"):
     server, thema = _ntfy_settings()
     if not thema:
@@ -237,6 +247,9 @@ def _neuzugaenge(setups, state):
 def _push(neu):
     if not neu:
         print("Top-Setups: keine neuen Setups seit letztem Lauf -> kein Push.")
+        return
+    if not _markt_pushes():
+        print(f"Top-Setups: {len(neu)} neu, Markt-Pushes sind aus -> kein Push.")
         return
     zeilen = []
     for s in neu:
