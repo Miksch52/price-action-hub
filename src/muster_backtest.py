@@ -43,9 +43,11 @@ import kursdaten
 
 HORIZONTE = [("4W", 21), ("8W", 50), ("12W", 78)]   # Mindest-KALENDERtage je Kohorte
 DUBLETTEN = 0   # vom letzten evaluate() herausgefilterte Dubletten (seit 2026-10-04)
+HAERTETEST = {}   # Zusatzauswertung des letzten evaluate() (seit 2026-12-29, index_vergleich.Haertetest)
 KOHORTEN = ("breakout_up", "breakout_down",
             "trendbar_stark_bull", "trendbar_stark_bear",
             "score_bullisch", "score_baerisch")
+BAERISCH = ("breakout_down", "trendbar_stark_bear", "score_baerisch")
 SCORE_SCHWELLE = 2   # identisch zu price-action-hub.html::einstufFor()
 
 
@@ -174,12 +176,13 @@ def evaluate():
     eimer_edge = {k: {h: [] for h, _ in HORIZONTE} for k in KOHORTEN}
     idx_charts = index_vergleich.lade_index_charts(
         kursdaten.hole_chart_cached, cache, heute_str)
+    haerte = index_vergleich.Haertetest(idx_charts)
     einzelfaelle = []
     charts = {}
     # Dubletten-Filter (seit 2026-10-04, siehe index_vergleich.ist_dublette):
     # eine Episode je Ticker, Kohorte und Startbar - Sa/So/Mo bzw. Feiertag +
     # Folgetag zaehlten vorher mehrfach mit identischem Ergebnis.
-    global DUBLETTEN
+    global DUBLETTEN, HAERTETEST
     DUBLETTEN = 0
     gesehen = set()
     for e in lb:
@@ -212,6 +215,8 @@ def evaluate():
             eimer[e["kohorte"]][h].append(r)
             if edges[h] is not None:
                 eimer_edge[e["kohorte"]][h].append(edges[h])
+        haerte.lege(e["kohorte"], index_vergleich.episoden_start(charts[sym], start), rets, edges,
+                    haerte.beta(e.get("markt"), charts[sym], start, sym))
         edge = edges[bk]
         einzelfaelle.append({
             "ticker": e["ticker"], "yahoo_symbol": sym, "kohorte": e["kohorte"],
@@ -222,6 +227,7 @@ def evaluate():
             "fenster": {h: round(r * 100, 2) for h, r in rets.items() if r is not None},
         })
     kursdaten.speichere_cache(cache)
+    HAERTETEST = haerte.auswertung(ohne_kosten=BAERISCH)
     fr = {k: {h: index_vergleich.ergaenze_edge(_stats(eimer[k][h]), eimer_edge[k][h])
               for h, _ in HORIZONTE} for k in eimer}
     return fr, einzelfaelle
@@ -270,6 +276,7 @@ def log_und_evaluate():
         "forward_realisiert": fr,
         "forward_einzelfaelle": einzelfaelle,
         "dubletten_gefiltert": DUBLETTEN,
+        "haertetest": index_vergleich.haertetest_block(HAERTETEST),
     }
     _schreibe(out)
     if einzelfaelle:
